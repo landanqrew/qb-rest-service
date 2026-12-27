@@ -118,7 +118,7 @@ def test_save_writes_payload_as_json_blob():
     }
 
 
-def test_save_creates_new_version_each_call_without_deleting_old():
+def test_each_save_adds_a_version_and_load_reads_the_newest():
     """Critical: refresh-token rotation must append, never overwrite."""
     client = _fake_client_with_versions()
     store = _store(client)
@@ -128,8 +128,6 @@ def test_save_creates_new_version_each_call_without_deleting_old():
     store.save(TokenData(access_token="at3", refresh_token="rt3", realm_id="r", expires_at=3.0))
 
     assert client.add_secret_version.call_count == 3
-    assert len(client._versions) == 3
-    # Latest read returns the most recent version (rotation succeeded).
     loaded = store.load()
     assert loaded is not None
     assert loaded.refresh_token == "rt3"
@@ -227,9 +225,8 @@ def test_save_preserves_original_gcp_exception_as_cause():
 
 
 def test_clear_makes_load_return_none_via_tombstone_version():
-    """Disconnect must leave the store reading as not-authenticated. Since the
-    backend never deletes versions, clear() appends a tombstone version that
-    load() parses back to None.
+    """Disconnect must leave the store reading as not-authenticated: clear()
+    appends a tombstone version that load() parses back to None.
     """
     client = _fake_client_with_versions()
     store = _store(client)
@@ -241,19 +238,15 @@ def test_clear_makes_load_return_none_via_tombstone_version():
     assert store.load() is None
 
 
-def test_clear_appends_a_version_without_deleting_history():
-    """The tombstone must be a new version, not a destructive delete — the
-    prior token versions stay in history for audit/recovery.
-    """
+def test_clear_appends_a_version_rather_than_deleting_the_secret():
     client = _fake_client_with_versions()
     store = _store(client)
     store.save(_sample())
 
     store.clear()
 
-    # save (1) + clear (2) → two appended versions, none removed.
     assert client.add_secret_version.call_count == 2
-    assert len(client._versions) == 2
+    client.delete_secret.assert_not_called()
 
 
 def test_clear_raises_token_store_error_when_gcp_call_fails():

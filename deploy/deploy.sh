@@ -37,6 +37,8 @@
 #   - Runtime service account exists and has
 #       roles/secretmanager.secretAccessor on ${SECRET_CLIENT_ID},
 #       ${SECRET_CLIENT_SECRET}, and ${SECRET_TOKENS}
+#   - ...and roles/secretmanager.secretVersionAdder + secretVersionManager on
+#       ${SECRET_TOKENS} only (save new token versions, destroy old ones)
 #   - Secrets ${SECRET_CLIENT_ID} and ${SECRET_CLIENT_SECRET} already populated
 #   - Secret ${SECRET_TOKENS} exists (can be empty; bootstrapped via the qb-admin
 #     service's /admin/oauth/start, not this IAM-locked data service)

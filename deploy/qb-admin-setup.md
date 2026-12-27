@@ -107,9 +107,18 @@ stored token (a new Secret Manager version), same as a first connect.
    done
    ```
 
-   `${SECRET_TOKENS}` write access (`secretVersionAdder`) is also required so the
-   callback can persist the rotated token — grant it the same way if your
-   `SecretManagerTokenStore` role split separates read from write.
+   On `${SECRET_TOKENS}` only, also grant `secretVersionAdder`, so the callback
+   can save the token, and `secretVersionManager`, so it can list and destroy
+   old versions. Do this before deploying:
+
+   ```bash
+   for role in secretVersionAdder secretVersionManager; do
+     gcloud secrets add-iam-policy-binding "${SECRET_TOKENS}" \
+       --project="$GCP_PROJECT" \
+       --member="serviceAccount:qb-admin-runtime@${GCP_PROJECT}.iam.gserviceaccount.com" \
+       --role="roles/secretmanager.${role}"
+   done
+   ```
 
 2. **Create the launch secret** and set the same value in the consuming app:
 

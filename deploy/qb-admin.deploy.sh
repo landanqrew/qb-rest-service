@@ -45,6 +45,8 @@
 #   - A dedicated runtime SA (qb-admin-runtime) with
 #       roles/secretmanager.secretAccessor on ${SECRET_CLIENT_ID},
 #       ${SECRET_CLIENT_SECRET}, ${SECRET_TOKENS}, and ${SECRET_ADMIN_LAUNCH}.
+#   - ...and roles/secretmanager.secretVersionAdder + secretVersionManager on
+#       ${SECRET_TOKENS} only (save new token versions, destroy old ones).
 #   - Secret ${SECRET_ADMIN_LAUNCH} holds the shared launch-token secret; the
 #     same value is configured in the consuming app so it can mint launch tokens.
 #   - The Intuit console has this service's /admin/oauth/callback registered as a

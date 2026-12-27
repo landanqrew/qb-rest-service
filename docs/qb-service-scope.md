@@ -90,7 +90,7 @@ qb-service/
 | Component | Purpose |
 |---|---|
 | `TokenStore` protocol | Pluggable storage (Secret Manager runtime; in-memory for tests) |
-| `SecretManagerTokenStore` | Read client creds + refresh token; write rotated refresh token as a new secret version |
+| `SecretManagerTokenStore` | Read client creds + refresh token; write rotated refresh token as a new secret version, then destroy all but the newest two |
 | FastAPI routes | Thin handlers that delegate to `QBClient` |
 | `schemas.py` | Pydantic models for request validation (especially invoice create/update) |
 | `errors.py` | Translate `APIError`, `AuthError`, `RateLimitError` → HTTP status + JSON envelope |
@@ -165,7 +165,7 @@ HTTP status codes mirror QBO where meaningful (400, 401, 404, 409, 429), with 50
 - Client ID + secret loaded from Secret Manager (`SECRET_CLIENT_ID` and `SECRET_CLIENT_SECRET`) at startup.
 - Initial refresh token bootstrapped manually (see §8), stored in Secret Manager (`SECRET_TOKENS`).
 - On every request: in-memory access token if valid, else refresh from Intuit.
-- **Critical:** when Intuit rotates the refresh token, write the new value as a new Secret Manager version. Without this, the service breaks on next cold start.
+- **Critical:** when Intuit rotates the refresh token, write the new value as a new Secret Manager version. Without this, the service breaks on next cold start. Then destroy all but that version and the one before it; every version that isn't destroyed is billed.
 - Concurrency on refresh: an `asyncio.Lock` (or process-wide threading lock) around the refresh path to avoid double-refresh under burst.
 
 ## 8. Bootstrap & re-auth (browser-driven, self-service)
