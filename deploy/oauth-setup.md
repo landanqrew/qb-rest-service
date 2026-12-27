@@ -139,8 +139,8 @@ self-sustains via rotation (§4). You only repeat it on revoke / scope change /
 - **Production** Intuit app keys (client id + secret) from the Intuit console.
 - The `${SECRET_TOKENS}` secret already **exists** in the target project (it can
   be empty). See [`iam-setup.md`](iam-setup.md).
-- Your Google identity holds **`roles/secretmanager.secretVersionAdder`** (and
-  `secretAccessor`) on `${SECRET_TOKENS}`, then:
+- Your Google identity holds **`roles/secretmanager.secretVersionAdder`**,
+  `secretVersionManager` and `secretAccessor` on `${SECRET_TOKENS}`, then:
   ```bash
   gcloud auth application-default login
   ```
@@ -234,7 +234,7 @@ Any time the refresh token is invalidated (scope change, manual revoke,
 180-day inactivity expiry, switching Intuit apps), repeat the authorization
 flow — §3 for dev/sandbox, **§3a for production**. The new refresh token
 overwrites the stored one — for the Secret Manager backend, that means a new
-secret version is added.
+secret version is added and all but the one before it are destroyed.
 
 ## 4b. Disconnect / revoke (issue #49)
 
@@ -255,9 +255,9 @@ The `POST` handler:
    `revocation_endpoint` (HTTP Basic auth with the client credentials,
    `{"token": …}` body). Revoking the refresh token invalidates the whole grant.
 3. On a successful revoke, **clears** the `TokenStore`. For the Secret Manager
-   backend this appends a tombstone version (an empty JSON object) rather than
-   deleting history, so `load()` reads as not-authenticated while prior token
-   versions remain for audit. For the file backend it deletes the file.
+   backend this appends a tombstone version (an empty JSON object), so `load()`
+   reads as not-authenticated. The previous version, holding the revoked token,
+   is kept; anything older is destroyed. For the file backend it deletes the file.
 
 After a successful disconnect, subsequent QBO calls return `NOT_AUTHENTICATED`
 until the operator re-connects via §3 / §3a.

@@ -59,7 +59,8 @@ gcloud iam service-accounts create qb-service-runtime \
 `${SECRET_CLIENT_ID}` and `${SECRET_CLIENT_SECRET}` hold the Intuit OAuth app
 credentials (one value per secret so Cloud Run can mount each into a
 separate env var). `${SECRET_TOKENS}` holds the rotated refresh+access
-token blob; the runtime writes a new version to it on every refresh.
+token blob; the runtime writes a new version to it on every refresh, then
+destroys all but the newest version and the one before it.
 
 `gcloud secrets create` errors with `ALREADY_EXISTS` if you re-run it, so each
 `create` is guarded with `|| true`. The subsequent `versions add` calls always
@@ -101,13 +102,23 @@ for SECRET in ${SECRET_CLIENT_ID} ${SECRET_CLIENT_SECRET} ${SECRET_TOKENS}; do
 done
 
 # Token blob is the only secret the runtime writes to (rotated refresh tokens).
-gcloud secrets add-iam-policy-binding ${SECRET_TOKENS} \
-  --member="serviceAccount:${RUNTIME_SA}" \
-  --role="roles/secretmanager.secretVersionAdder" \
-  --project="${GCP_PROJECT}"
+# secretVersionAdder saves new versions; secretVersionManager lists and destroys
+# old ones, which are billed until destroyed.
+for ROLE in secretVersionAdder secretVersionManager; do
+  gcloud secrets add-iam-policy-binding "${SECRET_TOKENS}" \
+    --member="serviceAccount:${RUNTIME_SA}" \
+    --role="roles/secretmanager.${ROLE}" \
+    --project="${GCP_PROJECT}"
+done
 ```
 
-Do **not** grant `roles/secretmanager.secretAccessor` at the project
+Repeat the token-secret bindings for `qb-admin-runtime` (see
+[`qb-admin-setup.md`](qb-admin-setup.md)) and for each environment's token
+secret. Grant `secretVersionManager` **before** deploying an image that prunes:
+without it, token saves still work but every save logs
+`token_version_prune_failed` and old versions pile up.
+
+Do **not** grant any of these roles at the project
 level. The deliberate per-secret bindings are the blast-radius guarantee.
 
 ## 6. Allow Cloud Build to push to Artifact Registry
